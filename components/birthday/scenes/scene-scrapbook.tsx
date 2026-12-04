@@ -118,7 +118,8 @@ export function SceneScrapbook() {
       className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden bg-navy-deep"
       style={{ backgroundImage: 'radial-gradient(ellipse at 50% 45%, rgba(120,140,220,0.16), transparent 62%)' }}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.45em] text-ivory/45">{'Our sketchbook'}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.45em] text-ivory/45">{"Hafsu's Sketchbook"}
+      </p>
 
       {size && bookProps && (
         <motion.div
