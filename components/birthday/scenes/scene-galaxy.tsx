@@ -5,7 +5,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { motion } from 'framer-motion'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { seeded, sized } from '@/lib/photo'
+import { seeded } from '@/lib/photo'
 import { galaxy, recipient } from '@/src/data/memories'
 
 const CARD_W = 1.6
@@ -20,14 +20,11 @@ function usePolaroidTexture(src: string, caption: string) {
     let tex: THREE.CanvasTexture | null = null
     let drawn = false
     const img = new Image()
-    img.crossOrigin = 'anonymous'
 
-    const draw = async () => {
+    const draw = () => {
       if (drawn || cancelled || !img.naturalWidth) return
       drawn = true
       const family = getComputedStyle(document.documentElement).getPropertyValue('--font-caveat').trim() || 'cursive'
-      await document.fonts.load(`600 64px ${family}`).catch(() => undefined)
-      if (cancelled) return
       const W = 512
       const H = Math.round(W * 1.22)
       const c = document.createElement('canvas')
@@ -47,15 +44,15 @@ function usePolaroidTexture(src: string, caption: string) {
       ctx.fillText(caption, W / 2, pad + size + (H - pad - size) / 2)
       tex = new THREE.CanvasTexture(c)
       tex.colorSpace = THREE.SRGBColorSpace
-      tex.anisotropy = 2
+      tex.anisotropy = 4
       tex.needsUpdate = true
       setTexture(tex)
     }
 
     img.onload = draw
-    img.src = sized(src, 512)
+    img.src = src
     if (img.complete && img.naturalWidth > 0) {
-      void draw()
+      draw()
     }
 
     return () => {
@@ -174,14 +171,14 @@ export function SceneGalaxy() {
     <div className="relative h-full w-full bg-space">
       <Canvas
         camera={{ position: [0, 1.5, 17], fov: 55, near: 0.1, far: 400 }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, powerPreference: 'default' }}
+        dpr={[1, 2]}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => gl.setClearColor('#050814')}
         aria-label="A 3D galaxy of photo memories. Drag to orbit, pinch or scroll to zoom."
       >
         <fog attach="fog" args={['#050814', 22, 70]} />
-        <Stars radius={90} depth={70} count={3500} factor={4.5} saturation={0} fade speed={1.2} />
-        <Sparkles count={160} scale={[26, 14, 26]} size={2.2} speed={0.35} color="#ffe6b8" opacity={0.7} />
+        <Stars radius={90} depth={70} count={4500} factor={4.5} saturation={0} fade speed={1.2} />
+        <Sparkles count={200} scale={[26, 14, 26]} size={2.2} speed={0.35} color="#ffe6b8" opacity={0.7} />
         <Suspense fallback={null}>
           <Memories />
         </Suspense>
