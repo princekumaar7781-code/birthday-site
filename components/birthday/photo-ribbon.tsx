@@ -52,7 +52,6 @@ function buildLookup(count: number): Sample[] {
     const prev = raw[Math.max(0, idx - 4)]
     let angle = (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI
 
-    // Unwrap angle continuously so cards never snap at ±180°
     if (prevAngle !== null) {
       while (angle - prevAngle > 180) angle -= 360
       while (angle - prevAngle < -180) angle += 360
@@ -67,8 +66,9 @@ const SAMPLES = 1000
 const LUT = buildLookup(SAMPLES)
 
 function sampleAt(f: number): Sample {
-  const pos = f * SAMPLES
-  const i0 = Math.min(SAMPLES - 1, Math.floor(pos))
+  const clamped = Math.max(0, Math.min(0.999999, f))
+  const pos = clamped * SAMPLES
+  const i0 = Math.max(0, Math.min(SAMPLES - 1, Math.floor(pos)))
   const i1 = i0 + 1
   const t = pos - i0
   const a = LUT[i0]
@@ -114,16 +114,16 @@ export function PhotoRibbon({ images }: { images: string[] }) {
     let raf = 0
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
       const target = hoveredRef.current === null ? 0.0085 : 0.0012
       speed += (target - speed) * Math.min(1, dt * 3.5)
-      offset = (offset + dt * speed) % 1
+      offset = (((offset + dt * speed) % 1) + 1) % 1
 
       for (let i = 0; i < n; i++) {
         const el = cardRefs.current[i]
         if (!el) continue
-        const f = (i / n + offset) % 1
+        const f = (((i / n + offset) % 1) + 1) % 1
         const s = sampleAt(f)
         const fade = Math.min(1, f / 0.06, (1 - f) / 0.06)
         const px = (s.x / VIEW_W) * w
@@ -166,7 +166,7 @@ export function PhotoRibbon({ images }: { images: string[] }) {
               <div
                 className={`size-full rounded-[3px] bg-ivory p-[3px] shadow-sm transition-[transform,box-shadow] duration-500 ease-out ${
                   isActive
-                    ? 'scale-115 shadow-[0_20px_35px_-10px_rgba(26,26,26,0.45)]'
+                    ? 'scale-110 shadow-[0_20px_35px_-10px_rgba(26,26,26,0.45)]'
                     : ''
                 }`}
               >
