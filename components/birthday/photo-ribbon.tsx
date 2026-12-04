@@ -27,7 +27,7 @@ function buildLookup(count: number): Sample[] {
   let prevY = SEGMENTS[0][1]
 
   for (const [x0, y0, x1, y1, x2, y2, x3, y3] of SEGMENTS) {
-    const steps = 120
+    const steps = 160
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
       const u = 1 - t
@@ -42,30 +42,50 @@ function buildLookup(count: number): Sample[] {
 
   const lut: Sample[] = []
   let idx = 0
+  let prevAngle: number | null = null
+
   for (let i = 0; i <= count; i++) {
     const target = (i / count) * total
     while (idx < raw.length - 2 && raw[idx + 1].dist < target) idx++
     const p = raw[idx]
-    const next = raw[Math.min(raw.length - 1, idx + 3)]
-    const prev = raw[Math.max(0, idx - 3)]
-    lut.push({
-      x: p.x,
-      y: p.y,
-      angle: (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI,
-    })
+    const next = raw[Math.min(raw.length - 1, idx + 4)]
+    const prev = raw[Math.max(0, idx - 4)]
+    let angle = (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI
+
+    // Unwrap angle continuously so cards never snap at ±180°
+    if (prevAngle !== null) {
+      while (angle - prevAngle > 180) angle -= 360
+      while (angle - prevAngle < -180) angle += 360
+    }
+    prevAngle = angle
+    lut.push({ x: p.x, y: p.y, angle })
   }
   return lut
 }
 
-const SAMPLES = 600
+const SAMPLES = 1000
 const LUT = buildLookup(SAMPLES)
+
+function sampleAt(f: number): Sample {
+  const pos = f * SAMPLES
+  const i0 = Math.min(SAMPLES - 1, Math.floor(pos))
+  const i1 = i0 + 1
+  const t = pos - i0
+  const a = LUT[i0]
+  const b = LUT[i1]
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    angle: a.angle + (b.angle - a.angle) * t,
+  }
+}
 
 export function PhotoRibbon({ images }: { images: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<(HTMLLIElement | null)[]>([])
   const hoveredRef = useRef<number | null>(null)
   const [activeIdx, setActiveIdx] = useState<number | null>(null)
-  const [cardW, setCardW] = useState(68)
+  const [cardSize, setCardSize] = useState(64)
 
   useEffect(() => {
     hoveredRef.current = activeIdx
@@ -80,7 +100,7 @@ export function PhotoRibbon({ images }: { images: string[] }) {
     const updateSize = () => {
       w = container.clientWidth || window.innerWidth
       h = container.clientHeight || window.innerHeight * 0.6
-      setCardW(Math.round(Math.max(58, Math.min(92, w * 0.14))))
+      setCardSize(Math.round(Math.max(54, Math.min(86, w * 0.125))))
     }
     updateSize()
 
@@ -89,28 +109,28 @@ export function PhotoRibbon({ images }: { images: string[] }) {
 
     const n = images.length
     let offset = 0
-    let speed = 0.014
+    let speed = 0.0085
     let last = performance.now()
     let raf = 0
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      const target = hoveredRef.current === null ? 0.014 : 0.002
-      speed += (target - speed) * Math.min(1, dt * 4)
+      const target = hoveredRef.current === null ? 0.0085 : 0.0012
+      speed += (target - speed) * Math.min(1, dt * 3.5)
       offset = (offset + dt * speed) % 1
 
       for (let i = 0; i < n; i++) {
         const el = cardRefs.current[i]
         if (!el) continue
         const f = (i / n + offset) % 1
-        const s = LUT[Math.min(SAMPLES, Math.round(f * SAMPLES))]
+        const s = sampleAt(f)
         const fade = Math.min(1, f / 0.06, (1 - f) / 0.06)
         const px = (s.x / VIEW_W) * w
         const py = (s.y / VIEW_H) * h
-        el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) rotate(${s.angle}deg)`
-        el.style.opacity = String(fade)
-        el.style.zIndex = hoveredRef.current === i ? '1000' : String(Math.round(f * 900))
+        el.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${s.angle.toFixed(2)}deg)`
+        el.style.opacity = fade.toFixed(3)
+        el.style.zIndex = hoveredRef.current === i ? '1000' : String(Math.round(f * 500))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -134,7 +154,7 @@ export function PhotoRibbon({ images }: { images: string[] }) {
                 cardRefs.current[i] = el
               }}
               className="absolute left-0 top-0 cursor-pointer will-change-transform"
-              style={{ width: `${cardW}px`, height: `${Math.round(cardW * 1.25)}px` }}
+              style={{ width: `${cardSize}px`, height: `${cardSize}px` }}
               onPointerEnter={(e) => {
                 if (e.pointerType === 'mouse') setActiveIdx(i)
               }}
@@ -144,18 +164,18 @@ export function PhotoRibbon({ images }: { images: string[] }) {
               onClick={() => setActiveIdx((prev) => (prev === i ? null : i))}
             >
               <div
-                className={`size-full rounded-md bg-ivory p-1 shadow-md transition-[transform,box-shadow] duration-500 ease-out ${
+                className={`size-full rounded-[3px] bg-ivory p-[3px] shadow-sm transition-[transform,box-shadow] duration-500 ease-out ${
                   isActive
-                    ? 'scale-110 shadow-[0_24px_40px_-12px_rgba(26,26,26,0.45)]'
+                    ? 'scale-115 shadow-[0_20px_35px_-10px_rgba(26,26,26,0.45)]'
                     : ''
                 }`}
               >
                 <img
-                  src={sized(src, 320, 400) || '/placeholder.svg'}
+                  src={sized(src, 320, 320) || '/placeholder.svg'}
                   alt={`Memory ${i + 1}`}
                   draggable={false}
-                  className={`size-full rounded-sm object-cover transition-[filter] duration-500 ease-out ${
-                    isActive ? 'contrast-100 grayscale-0' : 'contrast-125 grayscale'
+                  className={`size-full rounded-[2px] object-cover transition-[filter] duration-500 ease-out ${
+                    isActive ? 'contrast-100 grayscale-0' : 'contrast-115 grayscale'
                   }`}
                 />
               </div>
