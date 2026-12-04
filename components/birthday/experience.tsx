@@ -28,6 +28,26 @@ const SCENES: ComponentType<SceneProps>[] = [
   SceneGalaxy,
 ]
 
+const STICKERS = [
+  '/stickers/cake.webp',
+  '/stickers/popper.webp',
+  '/stickers/camera.webp',
+  '/stickers/moon.webp',
+  '/stickers/bow.webp',
+  '/stickers/cherries.webp',
+  '/stickers/bouquet.webp',
+  '/stickers/butterfly.webp',
+  '/stickers/kitten-fluffy.webp',
+  '/stickers/bow-red.webp',
+  '/stickers/map-scrap.webp',
+  '/stickers/news-scrap.webp',
+  '/stickers/emblem.webp',
+  '/stickers/kitten-ginger.webp',
+  '/stickers/meadow.webp',
+  '/stickers/sheet-music.webp',
+  '/stickers/wildflowers.webp',
+]
+
 /** Scenes where the wheel belongs to the scene itself (e.g. 3D zoom). */
 const WHEEL_OWNED = new Set([5])
 
@@ -41,9 +61,9 @@ export function Experience() {
   const next = useCallback(() => setIndex((i) => Math.min(SCENES.length - 1, i + 1)), [])
   const prev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [])
 
-  // Silently preload all 15 photos & heavy scene bundles during Scene 1
+  // Preload all stickers, all 15 photos, and heavy scene bundles silently during Scene 1
   useEffect(() => {
-    const imgs = photos.map((src) => {
+    const imgs = [...STICKERS, ...photos].map((src) => {
       const img = new window.Image()
       img.decoding = 'async'
       img.src = src
@@ -53,7 +73,7 @@ export function Experience() {
     const t = window.setTimeout(() => {
       void import('./scenes/scene-scrapbook')
       void import('./scenes/scene-galaxy')
-    }, 600)
+    }, 500)
     return () => {
       window.clearTimeout(t)
       imgs.length = 0
