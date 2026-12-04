@@ -13,12 +13,14 @@ const rise = (delay: number) => ({
 export function SceneGreeting() {
   return (
     <div className="relative h-full w-full bg-editorial text-charcoal">
-      <p className="absolute left-6 top-6 z-10 text-[10px] font-semibold uppercase tracking-[0.4em] text-charcoal/50 sm:left-10 sm:top-8">
-        {editorial.label}
-      </p>
-      <p className="absolute right-6 top-6 z-10 text-[10px] font-semibold uppercase tracking-[0.4em] text-charcoal/40 sm:right-10 sm:top-8">
-        {'Tap or hover a memory'}
-      </p>
+      <div className="absolute inset-x-6 top-5 z-10 flex items-start justify-between gap-4 sm:inset-x-10 sm:top-8">
+        <p className="text-[9px] font-semibold uppercase leading-relaxed tracking-[0.2em] text-charcoal/55 sm:text-[10px] sm:tracking-[0.35em]">
+          {editorial.label}
+        </p>
+        <p className="shrink-0 text-right text-[9px] font-semibold uppercase leading-relaxed tracking-[0.2em] text-charcoal/40 sm:text-[10px] sm:tracking-[0.35em]">
+          {'Tap or hover'}
+        </p>
+      </div>
 
       <div className="absolute inset-x-0 bottom-0 top-[38%] md:left-[22%] md:top-[6%]">
         <PhotoRibbon images={editorial.ribbon} />
