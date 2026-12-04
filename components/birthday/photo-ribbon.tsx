@@ -21,20 +21,29 @@ interface Sample {
 }
 
 function buildLookup(count: number): Sample[] {
-  const raw: { x: number; y: number; dist: number }[] = []
+  const raw: { x: number; y: number; angle: number; dist: number }[] = []
   let total = 0
   let prevX = SEGMENTS[0][0]
   let prevY = SEGMENTS[0][1]
+  let prevAngle: number | null = null
 
   for (const [x0, y0, x1, y1, x2, y2, x3, y3] of SEGMENTS) {
-    const steps = 160
+    const steps = 200
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
       const u = 1 - t
       const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3
       const y = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3
+      const dx = 3 * u * u * (x1 - x0) + 6 * u * t * (x2 - x1) + 3 * t * t * (x3 - x2)
+      const dy = 3 * u * u * (y1 - y0) + 6 * u * t * (y2 - y1) + 3 * t * t * (y3 - y2)
+      let angle = (Math.atan2(dy, dx) * 180) / Math.PI
+      if (prevAngle !== null) {
+        while (angle - prevAngle > 180) angle -= 360
+        while (angle - prevAngle < -180) angle += 360
+      }
+      prevAngle = angle
       total += Math.hypot(x - prevX, y - prevY)
-      raw.push({ x, y, dist: total })
+      raw.push({ x, y, angle, dist: total })
       prevX = x
       prevY = y
     }
@@ -42,37 +51,32 @@ function buildLookup(count: number): Sample[] {
 
   const lut: Sample[] = []
   let idx = 0
-  let prevAngle: number | null = null
-
   for (let i = 0; i <= count; i++) {
     const target = (i / count) * total
     while (idx < raw.length - 2 && raw[idx + 1].dist < target) idx++
-    const p = raw[idx]
-    const next = raw[Math.min(raw.length - 1, idx + 4)]
-    const prev = raw[Math.max(0, idx - 4)]
-    let angle = (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI
-
-    if (prevAngle !== null) {
-      while (angle - prevAngle > 180) angle -= 360
-      while (angle - prevAngle < -180) angle += 360
-    }
-    prevAngle = angle
-    lut.push({ x: p.x, y: p.y, angle })
+    const a = raw[idx]
+    const b = raw[idx + 1]
+    const span = b.dist - a.dist || 1
+    const r = Math.max(0, Math.min(1, (target - a.dist) / span))
+    lut.push({
+      x: a.x + (b.x - a.x) * r,
+      y: a.y + (b.y - a.y) * r,
+      angle: a.angle + (b.angle - a.angle) * r,
+    })
   }
   return lut
 }
 
-const SAMPLES = 1000
+const SAMPLES = 1200
 const LUT = buildLookup(SAMPLES)
 
 function sampleAt(f: number): Sample {
   const clamped = Math.max(0, Math.min(0.999999, f))
   const pos = clamped * SAMPLES
   const i0 = Math.max(0, Math.min(SAMPLES - 1, Math.floor(pos)))
-  const i1 = i0 + 1
   const t = pos - i0
   const a = LUT[i0]
-  const b = LUT[i1]
+  const b = LUT[i0 + 1]
   return {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
@@ -83,13 +87,8 @@ function sampleAt(f: number): Sample {
 export function PhotoRibbon({ images }: { images: string[] }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<(HTMLLIElement | null)[]>([])
-  const hoveredRef = useRef<number | null>(null)
   const [activeIdx, setActiveIdx] = useState<number | null>(null)
   const [cardSize, setCardSize] = useState(64)
-
-  useEffect(() => {
-    hoveredRef.current = activeIdx
-  }, [activeIdx])
 
   useEffect(() => {
     const container = containerRef.current
@@ -109,15 +108,13 @@ export function PhotoRibbon({ images }: { images: string[] }) {
 
     const n = images.length
     let offset = 0
-    let speed = 0.0085
+    const speed = 0.012
     let last = performance.now()
     let raf = 0
 
     const tick = (now: number) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
-      const target = hoveredRef.current === null ? 0.0085 : 0.0012
-      speed += (target - speed) * Math.min(1, dt * 3.5)
       offset = (((offset + dt * speed) % 1) + 1) % 1
 
       for (let i = 0; i < n; i++) {
@@ -128,9 +125,8 @@ export function PhotoRibbon({ images }: { images: string[] }) {
         const fade = Math.min(1, f / 0.06, (1 - f) / 0.06)
         const px = (s.x / VIEW_W) * w
         const py = (s.y / VIEW_H) * h
-        el.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${s.angle.toFixed(2)}deg)`
-        el.style.opacity = fade.toFixed(3)
-        el.style.zIndex = hoveredRef.current === i ? '1000' : String(Math.round(f * 500))
+        el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) rotate(${s.angle}deg)`
+        el.style.opacity = String(fade)
       }
       raf = requestAnimationFrame(tick)
     }
@@ -153,7 +149,9 @@ export function PhotoRibbon({ images }: { images: string[] }) {
               ref={(el) => {
                 cardRefs.current[i] = el
               }}
-              className="absolute left-0 top-0 cursor-pointer will-change-transform"
+              className={`absolute left-0 top-0 cursor-pointer will-change-transform ${
+                isActive ? 'z-[1000]' : 'z-10'
+              }`}
               style={{ width: `${cardSize}px`, height: `${cardSize}px` }}
               onPointerEnter={(e) => {
                 if (e.pointerType === 'mouse') setActiveIdx(i)
