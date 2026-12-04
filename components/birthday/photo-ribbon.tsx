@@ -96,10 +96,17 @@ export function PhotoRibbon({ images }: { images: string[] }) {
 
     let w = container.clientWidth || window.innerWidth
     let h = container.clientHeight || window.innerHeight * 0.6
+    let scale = Math.min(w / VIEW_W, h / VIEW_H)
+    let ox = (w - VIEW_W * scale) / 2
+    let oy = (h - VIEW_H * scale) / 2
+
     const updateSize = () => {
       w = container.clientWidth || window.innerWidth
       h = container.clientHeight || window.innerHeight * 0.6
-      setCardSize(Math.round(Math.max(54, Math.min(86, w * 0.125))))
+      scale = Math.min(w / VIEW_W, h / VIEW_H)
+      ox = (w - VIEW_W * scale) / 2
+      oy = (h - VIEW_H * scale) / 2
+      setCardSize(Math.round(Math.max(48, Math.min(92, scale * 105))))
     }
     updateSize()
 
@@ -123,8 +130,8 @@ export function PhotoRibbon({ images }: { images: string[] }) {
         const f = (((i / n + offset) % 1) + 1) % 1
         const s = sampleAt(f)
         const fade = Math.min(1, f / 0.06, (1 - f) / 0.06)
-        const px = (s.x / VIEW_W) * w
-        const py = (s.y / VIEW_H) * h
+        const px = ox + s.x * scale
+        const py = oy + s.y * scale
         el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%) rotate(${s.angle}deg)`
         el.style.opacity = String(fade)
       }
