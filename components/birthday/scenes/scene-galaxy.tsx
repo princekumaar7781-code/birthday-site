@@ -18,11 +18,13 @@ function usePolaroidTexture(src: string, caption: string) {
   useEffect(() => {
     let cancelled = false
     let tex: THREE.CanvasTexture | null = null
+    let drawn = false
     const img = new Image()
     img.crossOrigin = 'anonymous'
-    img.src = sized(src, 512)
 
     const draw = async () => {
+      if (drawn || cancelled || !img.naturalWidth) return
+      drawn = true
       const family = getComputedStyle(document.documentElement).getPropertyValue('--font-caveat').trim() || 'cursive'
       await document.fonts.load(`600 64px ${family}`).catch(() => undefined)
       if (cancelled) return
@@ -31,7 +33,8 @@ function usePolaroidTexture(src: string, caption: string) {
       const c = document.createElement('canvas')
       c.width = W
       c.height = H
-      const ctx = c.getContext('2d')!
+      const ctx = c.getContext('2d')
+      if (!ctx) return
       ctx.fillStyle = '#fdfcf9'
       ctx.fillRect(0, 0, W, H)
       const pad = 26
@@ -44,11 +47,17 @@ function usePolaroidTexture(src: string, caption: string) {
       ctx.fillText(caption, W / 2, pad + size + (H - pad - size) / 2)
       tex = new THREE.CanvasTexture(c)
       tex.colorSpace = THREE.SRGBColorSpace
-      tex.anisotropy = 4
+      tex.anisotropy = 2
+      tex.needsUpdate = true
       setTexture(tex)
     }
 
     img.onload = draw
+    img.src = sized(src, 512)
+    if (img.complete && img.naturalWidth > 0) {
+      void draw()
+    }
+
     return () => {
       cancelled = true
       img.onload = null
@@ -112,7 +121,13 @@ function MemoryCard({ src, caption, position, phase, glow }: CardProps) {
       <Billboard>
         <mesh position={[0, 0, -0.02]}>
           <planeGeometry args={[CARD_W * 2.2, CARD_H * 2]} />
-          <meshBasicMaterial map={glow} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={hovered ? 0.9 : 0.45} />
+          <meshBasicMaterial
+            map={glow}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            opacity={hovered ? 0.9 : 0.45}
+          />
         </mesh>
         <mesh
           onPointerOver={(e) => {
@@ -159,14 +174,14 @@ export function SceneGalaxy() {
     <div className="relative h-full w-full bg-space">
       <Canvas
         camera={{ position: [0, 1.5, 17], fov: 55, near: 0.1, far: 400 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, powerPreference: 'default' }}
         onCreated={({ gl }) => gl.setClearColor('#050814')}
-        aria-label="A 3D galaxy of photo memories. Drag to orbit, scroll to zoom."
+        aria-label="A 3D galaxy of photo memories. Drag to orbit, pinch or scroll to zoom."
       >
         <fog attach="fog" args={['#050814', 22, 70]} />
-        <Stars radius={90} depth={70} count={6000} factor={4.5} saturation={0} fade speed={1.2} />
-        <Sparkles count={220} scale={[26, 14, 26]} size={2.2} speed={0.35} color="#ffe6b8" opacity={0.7} />
+        <Stars radius={90} depth={70} count={3500} factor={4.5} saturation={0} fade speed={1.2} />
+        <Sparkles count={160} scale={[26, 14, 26]} size={2.2} speed={0.35} color="#ffe6b8" opacity={0.7} />
         <Suspense fallback={null}>
           <Memories />
         </Suspense>
@@ -198,7 +213,7 @@ export function SceneGalaxy() {
           animate={{ opacity: 1 }}
           transition={{ duration: 1.2, delay: 1 }}
         >
-          {'Drag to orbit · scroll to zoom'}
+          {'Drag to orbit · pinch or scroll to zoom'}
         </motion.p>
       </div>
     </div>
