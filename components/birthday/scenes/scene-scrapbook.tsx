@@ -23,19 +23,23 @@ function measure(): BookSize {
 
 const RINGS = 15
 
-function Spiral({ height, closed }: { height: number; closed: boolean }) {
+function Spiral({ height }: { height: number }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 top-0 z-[100] flex -translate-x-1/2 flex-col justify-evenly transition-transform duration-500"
-      style={{ height, transform: `translateX(${closed ? '0' : '-50%'})` }}
+      className="pointer-events-none absolute left-1/2 top-0 z-[100] flex -translate-x-1/2 flex-col justify-evenly"
+      style={{ height }}
     >
       {Array.from({ length: RINGS }, (_, i) => (
-        <div key={i} className="relative flex items-center justify-center" style={{ width: height * 0.075, height: height * 0.03 }}>
+        <div
+          key={i}
+          className="relative flex items-center justify-center"
+          style={{ width: height * 0.075, height: height * 0.03 }}
+        >
           <span className="absolute left-[8%] size-[38%] rounded-full bg-navy-deep shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           <span className="absolute right-[8%] size-[38%] rounded-full bg-navy-deep shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           <span
-            className="absolute inset-x-[16%] top-[-25%] bottom-[-25%] rounded-full"
+            className="absolute inset-x-[16%] bottom-[-25%] top-[-25%] rounded-full"
             style={{
               border: `${Math.max(2, height * 0.0045)}px solid transparent`,
               background:
@@ -106,11 +110,12 @@ export function SceneScrapbook() {
     : null
 
   const bookWidth = size ? (size.portrait ? size.pageW : size.pageW * 2) : 0
-  const spiralOffset = size && !size.portrait ? (closedFront ? size.pageW / 2 : closedBack ? -size.pageW / 2 : 0) : 0
+  const centerShift =
+    size && !size.portrait ? (closedFront ? -size.pageW / 2 : closedBack ? size.pageW / 2 : 0) : 0
 
   return (
     <div
-      className="relative flex h-full w-full flex-col items-center justify-center gap-6 bg-navy-deep"
+      className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden bg-navy-deep"
       style={{ backgroundImage: 'radial-gradient(ellipse at 50% 45%, rgba(120,140,220,0.16), transparent 62%)' }}
     >
       <p className="text-[10px] font-semibold uppercase tracking-[0.45em] text-ivory/45">{'Our sketchbook'}</p>
@@ -118,22 +123,15 @@ export function SceneScrapbook() {
       {size && bookProps && (
         <motion.div
           initial={{ opacity: 0, y: 30, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1, ease: [0.2, 0.8, 0.2, 1] }}
+          animate={{ opacity: 1, y: 0, scale: 1, x: centerShift }}
+          transition={{ duration: 0.65, ease: [0.2, 0.8, 0.2, 1] }}
           className="relative drop-shadow-[0_30px_50px_rgba(0,0,0,0.55)]"
           style={{ width: bookWidth, height: size.pageH, ['--u' as string]: `${size.pageW / 100}px` }}
         >
           <HTMLFlipBook key={`${size.pageW}-${size.portrait}`} {...bookProps}>
             {pages}
           </HTMLFlipBook>
-          {!size.portrait && (
-            <div
-              className="pointer-events-none absolute inset-0 transition-transform duration-700"
-              style={{ transform: `translateX(${spiralOffset}px)` }}
-            >
-              <Spiral height={size.pageH} closed />
-            </div>
-          )}
+          {!size.portrait && <Spiral height={size.pageH} />}
         </motion.div>
       )}
 
