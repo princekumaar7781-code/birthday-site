@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import { sceneTitles } from '@/src/data/memories'
+import { photos, sceneTitles } from '@/src/data/memories'
 import { AudioToggle } from './audio-toggle'
 import { SceneNav } from './scene-nav'
 import { SceneCountdown } from './scenes/scene-countdown'
@@ -40,6 +40,25 @@ export function Experience() {
   }, [])
   const next = useCallback(() => setIndex((i) => Math.min(SCENES.length - 1, i + 1)), [])
   const prev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [])
+
+  // Silently preload all 15 photos & heavy scene bundles during Scene 1
+  useEffect(() => {
+    const imgs = photos.map((src) => {
+      const img = new window.Image()
+      img.decoding = 'async'
+      img.src = src
+      img.decode?.().catch(() => {})
+      return img
+    })
+    const t = window.setTimeout(() => {
+      void import('./scenes/scene-scrapbook')
+      void import('./scenes/scene-galaxy')
+    }, 600)
+    return () => {
+      window.clearTimeout(t)
+      imgs.length = 0
+    }
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
