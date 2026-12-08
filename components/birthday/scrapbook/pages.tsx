@@ -1,5 +1,5 @@
 import { forwardRef, type ReactNode } from 'react'
-import { scrapbook } from '@/src/data/memories'
+import { recipient, scrapbook } from '@/src/data/memories'
 import { Gingham, MiniPolaroid, Piece, RansomWord, RedStar, Stamp, Sticker, Tape, Vinyl, u } from './pieces'
 
 const PAPER_GRAIN =
@@ -45,7 +45,7 @@ export function buildPages() {
         <Sticker name="moon" alt="Full moon" />
       </Piece>
       <Piece x={56} y={17} w={18} rot={-6} z={4}>
-        <Stamp src={spread1.minis[0]} label="25" />
+        <Stamp src={spread1.minis[0]} label={String(recipient.toAge)} />
       </Piece>
       <Piece x={36} y={28} w={28} rot={4} z={6}>
         <Sticker name="bow" alt="White satin bow" />
@@ -106,7 +106,7 @@ export function buildPages() {
         <div className="relative">
           <Sticker name="emblem" alt="Floral wreath" />
           <span className="absolute inset-0 flex items-center justify-center font-serif italic text-charcoal" style={{ fontSize: u(6) }}>
-            {'25'}
+            {recipient.toAge}
           </span>
         </div>
       </Piece>
